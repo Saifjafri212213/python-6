@@ -1,0 +1,125 @@
+========== STEP 0: RUN INFO ==========
+Student / team : Saif Ullah Jafri (2502200100086)
+Case study     : Image-to-Text Pipeline (Meridian Cloud Ops Handbook)
+Python version : 3.13.13
+Libraries      : pymupdf==2.2, pytesseract==0.3.13, pillow==13.0.0, sentence-transformers==6.3.0, chromadb==1.5.9, rank-bm25==0.2.2, anthropic==2.20.0, pandas==3.1.2, numpy==2.5.5
+LLM used       : local-grounded-extractive (set ANTHROPIC_API_KEY for claude-haiku-5.5)
+Run started    : 2026-12-11 16:01:47
+
+========== STEP 1: LOAD & EXTRACT ==========
+File: meridian_ops_handbook_scanned.pdf
+Pages loaded: 8
+Page | Characters extracted | Method used
+1    | 1602                 | pytesseract OCR (embedded PDF chars: 0)
+2    | 1459                 | pytesseract OCR (embedded PDF chars: 0)
+3    | 1372                 | pytesseract OCR (embedded PDF chars: 0)
+4    | 1517                 | pytesseract OCR (embedded PDF chars: 0)
+5    | 1252                 | pytesseract OCR (embedded PDF chars: 0)
+6    | 1373                 | pytesseract OCR (embedded PDF chars: 0)
+7    | 1223                 | pytesseract OCR (embedded PDF chars: 0)
+8    | 1183                 | pytesseract OCR (embedded PDF chars: 0)
+Total characters: 10981
+
+========== STEP 2: CLEAN ==========
+Characters before cleaning: 10981
+Characters after cleaning : 9339
+Method                          | What was removed or fixed                  | Count
+Text Normalization              | NFKC, smart quotes, dashes, soft-hyphens   | 22
+Header & Footer Removal         | Recurring top/bottom document banners      | 20
+Page Number Removal             | Stripped body page labels (kept metadata)  | 8
+Whitespace Cleaning             | Collapsed extra spaces & rejoined wraps    | 91
+Duplicate Text Removal          | Removed repeated notices & duplicate lines | 3
+--- Sample BEFORE (page 1, first 300 characters) ---
+MERIDIAN CLOUD SYSTEMS — INTERNAL OPERATIONS HANDBOOK (REV 4.2)  1. Environments, Deployments & Change Freeze Windows  1.1 Production & Staging Environments  Meridian Cloud Systems operates three isolated deployment tiers: dev-sandbox, staging-eu (Frankfurt), and prod-us-east (Virginia). All product
+--- Sample AFTER (same page, first 300 characters) ---
+1. Environments, Deployments & Change Freeze Windows  1.1 Production & Staging Environments  Meridian Cloud Systems operates three isolated deployment tiers: dev-sandbox, staging-eu (Frankfurt), and prod-us-east (Virginia). All production workloads run behind the Envoy edge proxy with TLS 1.3 enforc
+
+========== STEP 3: CHUNK ==========
+Method: Semantic Chunking (SBERT sentence cosine similarity breakpoints)
+Parameters: percentile=20.0, sim_floor=0.28, min_chars=280, max_chars=900
+Number of chunks: 22
+Chunk length (characters): min 286 | avg 421.5 | max 663
+--- Sample chunk 1 ---
+id: p1_c001 | metadata: page=1, sentences=4
+1. Environments, Deployments & Change Freeze Windows 1.1 Production & Staging Environments Meridian Cloud Systems operates three isolated deployment tiers: dev-sandbox, staging-eu (Frankfurt), and prod-us-east (Virginia). All production workloads run behind the Envoy edge proxy with TLS 1.3 enforced.
+--- Sample chunk 2 ---
+id: p1_c002 | metadata: page=1, sentences=4
+Feature flags are managed in LaunchControl and require at least 15 minutes of canary observation at 5% traffic before promoting to 100%. 1.2 Deployment Windows & Change Freeze Policy Standard production deployments are permitted Monday through Thursday between 08:00 UTC and 18:00 UTC. A mandatory Change Freeze applies every Friday after 14:00 UTC, during all public holidays, and during the last five business days of each quarter.
+
+========== STEP 4: EMBED ==========
+Model: all-MiniLM-L6-v2
+Embedding dimension: 384
+Vectors created: 22
+Time taken: 0.080 s
+
+========== STEP 5: VECTOR STORE ==========
+Store: ChromaDB
+Collection / index name: meridian_ops_handbook
+Vectors stored: 22
+Distance metric: cosine
+
+========== STEP 6: RETRIEVE ==========
+Question: Our deployment failed on Friday afternoon at 15:30 UTC because a release was blocked—when are standard production deployments allowed and who must approve an emergency fix during a freeze?
+Rank | Chunk id  | Score  | Dense rank | BM25 rank | RRF score
+1    | p1_c002   | 0.0325 | 2          | 1         | 0.0325
+2    | p1_c003   | 0.0325 | 1          | 2         | 0.0325
+3    | p1_c001   | 0.0315 | 3          | 4         | 0.0315
+
+========== STEP 7: ANSWERS ==========
+Q1: Our deployment failed on Friday afternoon at 15:30 UTC because a release was blocked—when are standard production deployments allowed and who must approve an emergency fix during a freeze?
+A1: 1.2 Deployment Windows & Change Freeze Policy Standard production deployments are permitted Monday through Thursday between 08:00 UTC and 18:00 UTC. [Page 1] A mandatory Change Freeze applies every Friday after 14:00 UTC, during all public holidays, and during the last five business days of each quarter. [Page 1] Emergency hotfixes during a Change Freeze require explicit approval from both the VP of Infrastructure and the on-call Incident Commander. [Page 1] Environments, Deployments & Change Freeze Windows 1.1 Production & Staging Environments Meridian Cloud Systems operates three isolated deployment tiers: dev-sandbox, staging-eu (Frankfurt), and prod-us-east (Virginia). [Page 1]
+Sources: p1_c002 (Page 1), p1_c003 (Page 1), p1_c001 (Page 1)
+----------
+Q2: An enterprise customer's integration is failing with ERR-429-QUOTA during their product launch—how can we verify the error came from the edge gateway and temporarily raise their limit?
+A2: API Gateway Rate Limiting & Quota Errors 3.1 Token Bucket Limits & Throttling Tiers The Meridian API Gateway enforces a token bucket rate limiter per tenant API key. [Page 3] Requests exceeding the bucket receive HTTP 429 with error code ERR-429-QUOTA and a Retry-After header specifying the cooldown delay in seconds. [Page 3] 3.3 Emergency Tenant Quota Boost When a legitimate enterprise customer experiences unexpected traffic spikes during a product launch, the on-call engineer may grant a temporary 4-hour quota boost up to 2x the baseline limit by running "mcs-cli quota boost --tenant <tenant_id> --ttl 4h". [Page 3] ERR-429-QUOTA originates at the Envoy edge tier due to client request volume exceeding tenant limits, whereas ERR-503-POOL-EXHAUSTED originates inside upstream application pods when database connection pools saturate. [Page 3]
+Sources: p3_c007 (Page 3), p3_c009 (Page 3), p3_c008 (Page 3)
+----------
+Q3 (out of scope): What is the corporate Wi-Fi password and guest network VLAN for the Frankfurt office?
+A3: I cannot answer this based on the provided document. The retrieved pages do not contain this information.
+Refused: YES (top chunk score 0.1596, threshold 0.40)
+
+========== STEP 8: EVALUATION (K = 3) ==========
+Pipeline: Naive RAG
+ID   | Hit@3 | RR   | Answer Correctness | Faithfulness | Refused
+G1   | 1     | 1.00 | 0.92               | 1.00         | NO
+G2   | 1     | 1.00 | 0.87               | 1.00         | NO
+G3   | 1     | 1.00 | 0.79               | 1.00         | NO
+G4   | 1     | 1.00 | 0.92               | 1.00         | NO
+G5   | 1     | 1.00 | 0.82               | 1.00         | NO
+G6   | 1     | 1.00 | 0.52               | 1.00         | NO
+G7   | 1     | 1.00 | 0.84               | 1.00         | NO
+G8   | 1     | 1.00 | 0.69               | 1.00         | NO
+G9   | 1     | 0.50 | 0.71               | 1.00         | NO
+G10  | 1     | 1.00 | 0.87               | 1.00         | NO
+G11  | 1     | 1.00 | 0.86               | 1.00         | NO
+G12  | 1     | 1.00 | 0.63               | 1.00         | NO
+G13  | -     | -    | -                  | 1.00         | YES
+G14  | -     | -    | -                  | 1.00         | YES
+G15  | -     | -    | -                  | 1.00         | YES
+
+Pipeline: Required
+ID   | Hit@3 | RR   | Answer Correctness | Faithfulness | Refused
+G1   | 1     | 1.00 | 0.90               | 1.00         | NO
+G2   | 1     | 1.00 | 0.86               | 1.00         | NO
+G3   | 1     | 1.00 | 0.79               | 1.00         | NO
+G4   | 1     | 1.00 | 0.90               | 1.00         | NO
+G5   | 1     | 1.00 | 0.82               | 1.00         | NO
+G6   | 1     | 0.50 | 0.76               | 1.00         | NO
+G7   | 1     | 1.00 | 0.84               | 1.00         | NO
+G8   | 1     | 1.00 | 0.68               | 1.00         | NO
+G9   | 1     | 1.00 | 0.71               | 1.00         | NO
+G10  | 1     | 1.00 | 0.86               | 1.00         | NO
+G11  | 1     | 1.00 | 0.86               | 1.00         | NO
+G12  | 1     | 1.00 | 0.63               | 1.00         | NO
+G13  | -     | -    | -                  | 1.00         | YES
+G14  | -     | -    | -                  | 1.00         | YES
+G15  | -     | -    | -                  | 1.00         | YES
+
+---------- SUMMARY ----------
+Pipeline   | Hit Rate @ 3 | MRR   | Answer Correctness | Faithfulness | Refusal Rate
+Naive RAG  | 1.000        | 0.958 | 0.787              | 1.000        | 1.000       
+Required   | 1.000        | 0.958 | 0.801              | 1.000        | 1.000       
+Wrongly refused in-scope questions: Naive 0 | Required 0
+Average time per question: Naive 0.07 s | Required 0.06 s
+
+========== RUN COMPLETE: 12.68 s ==========
